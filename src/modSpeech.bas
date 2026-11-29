@@ -7,11 +7,14 @@ Private Const CARTESIA_MODEL As String = "sonic-3.6"
 Private Const CARTESIA_URL As String = "https://api.cartesia.ai/tts/bytes"
 Private Const CARTESIA_VERSION As String = "2026-08-14"
 Private Const SND_FILENAME As Long = &H20000
-Private Const SND_ASYNC As Long = &H1
+' gemini sonification code
+' Private Const SND_ASYNC As Long = &H1
 Private Const SND_NODEFAULT As Long = &H2
-Private Const SND_LOOP As Long = &H8
+' gemini sonification code
+' Private Const SND_LOOP As Long = &H8
 Private Const ENTER_PING_FILE As String = "enter-ping.wav"
-Private Const CORRECTION_HUM_FILE As String = "correction-hum.wav"
+' gemini sonification code
+' Private Const CORRECTION_HUM_FILE As String = "correction-hum.wav"
 Private Const SPEECH_ALIAS As String = "LLMAutocorrectSpeech"
 
 #If VBA7 Then
@@ -35,8 +38,9 @@ Private Declare Function mciGetErrorString Lib "winmm.dll" Alias "mciGetErrorStr
 Private mAudioPath As String
 Private mSpeechConfigWarned As Boolean
 Private mEnterPingWarned As Boolean
-Private mCorrectionHumPlaying As Boolean
-Private mCorrectionHumWarned As Boolean
+' gemini sonification code
+' Private mCorrectionHumPlaying As Boolean
+' Private mCorrectionHumWarned As Boolean
 Private mSpeechQueue As Collection
 Private mSpeechRequest As Object
 Private mSpeechRequestQuiet As Boolean
@@ -50,10 +54,11 @@ Private mPlaybackActive As Boolean
 Public Sub PlayEnterPing()
 
     Dim pingPath As String
-    Dim resumeHum As Boolean
-
-    resumeHum = mCorrectionHumPlaying
-    If resumeHum Then StopCorrectionHum
+' gemini sonification code
+'     Dim resumeHum As Boolean
+'
+'     resumeHum = mCorrectionHumPlaying
+'     If resumeHum Then StopCorrectionHum
 
     On Error GoTo Failed
     pingPath = Environ$("APPDATA") & "\LLMAutocorrect\" & ENTER_PING_FILE
@@ -71,45 +76,47 @@ Failed:
     WarnEnterPing "The Enter ping could not play: " & Err.Description
 
 Finished:
-    If resumeHum Then StartCorrectionHum
+' gemini sonification code
+'     If resumeHum Then StartCorrectionHum
 
 End Sub
 
-Public Sub StartCorrectionHum()
-
-    Dim humPath As String
-
-    If mCorrectionHumPlaying Or SpeechPlaybackActive() Then Exit Sub
-
-    On Error GoTo Failed
-    humPath = Environ$("APPDATA") & "\LLMAutocorrect\" & CORRECTION_HUM_FILE
-    If Len(Dir$(humPath)) = 0 Then
-        WarnCorrectionHum "The correction hum file was not found at " & humPath & "."
-        Exit Sub
-    End If
-
-    If PlaySound(StrPtr(humPath), 0, _
-        SND_FILENAME Or SND_ASYNC Or SND_LOOP Or SND_NODEFAULT) = 0 Then
-        WarnCorrectionHum "Windows could not start the correction hum."
-        Exit Sub
-    End If
-
-    mCorrectionHumPlaying = True
-    Exit Sub
-
-Failed:
-    WarnCorrectionHum "The correction hum could not start: " & Err.Description
-
-End Sub
-
-Public Sub StopCorrectionHum()
-
-    If mCorrectionHumPlaying Then
-        PlaySound 0, 0, 0
-        mCorrectionHumPlaying = False
-    End If
-
-End Sub
+' gemini sonification code
+' Public Sub StartCorrectionHum()
+'
+'     Dim humPath As String
+'
+'     If mCorrectionHumPlaying Or SpeechPlaybackActive() Then Exit Sub
+'
+'     On Error GoTo Failed
+'     humPath = Environ$("APPDATA") & "\LLMAutocorrect\" & CORRECTION_HUM_FILE
+'     If Len(Dir$(humPath)) = 0 Then
+'         WarnCorrectionHum "The correction hum file was not found at " & humPath & "."
+'         Exit Sub
+'     End If
+'
+'     If PlaySound(StrPtr(humPath), 0, _
+'         SND_FILENAME Or SND_ASYNC Or SND_LOOP Or SND_NODEFAULT) = 0 Then
+'         WarnCorrectionHum "Windows could not start the correction hum."
+'         Exit Sub
+'     End If
+'
+'     mCorrectionHumPlaying = True
+'     Exit Sub
+'
+' Failed:
+'     WarnCorrectionHum "The correction hum could not start: " & Err.Description
+'
+' End Sub
+'
+' Public Sub StopCorrectionHum()
+'
+'     If mCorrectionHumPlaying Then
+'         PlaySound 0, 0, 0
+'         mCorrectionHumPlaying = False
+'     End If
+'
+' End Sub
 
 Private Sub WarnEnterPing(ByVal message As String)
 
@@ -120,14 +127,15 @@ Private Sub WarnEnterPing(ByVal message As String)
 
 End Sub
 
-Private Sub WarnCorrectionHum(ByVal message As String)
-
-    If mCorrectionHumWarned Then Exit Sub
-    mCorrectionHumWarned = True
-    MsgBox message & vbCrLf & "Autocorrection will continue without the hum.", _
-        vbExclamation, "Correction sound"
-
-End Sub
+' gemini sonification code
+' Private Sub WarnCorrectionHum(ByVal message As String)
+'
+'     If mCorrectionHumWarned Then Exit Sub
+'     mCorrectionHumWarned = True
+'     MsgBox message & vbCrLf & "Autocorrection will continue without the hum.", _
+'         vbExclamation, "Correction sound"
+'
+' End Sub
 
 Public Function SpeakCorrectedText(ByVal text As String, Optional ByVal quiet As Boolean = False, _
     Optional ByVal cached As Boolean = False) As Boolean
@@ -419,7 +427,8 @@ End Sub
 
 Private Sub StartSpeechPlayback(ByVal path As String)
 
-    StopCorrectionHum
+    ' gemini sonification code
+    ' StopCorrectionHum
     MciCommand "open """ & path & """ type waveaudio alias " & SPEECH_ALIAS
     mPlaybackActive = True
     MciCommand "play " & SPEECH_ALIAS
