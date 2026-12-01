@@ -142,14 +142,16 @@ Private Sub StartNextCorrection()
     model = CStr(job("Model"))
     Set request = StartCorrectionRequest(CStr(job("Original")), model)
     job.Add "Request", request
-    StartCorrectionHum
+    ' gemini sonification code
+    ' StartCorrectionHum
     TraceDetach
     Exit Sub
 
 Failed:
     errorNumber = Err.Number
     errorDescription = Err.Description
-    StopCorrectionHum
+    ' gemini sonification code
+    ' StopCorrectionHum
     ReportApiFailure ProviderName(model), model, errorNumber, errorDescription, _
         0, "Your text was left as typed."
     TraceEnd
@@ -196,7 +198,8 @@ Public Sub CancelPendingWork()
         Set mCorrectionQueue = New Collection
     End If
 
-    StopCorrectionHum
+    ' gemini sonification code
+    ' StopCorrectionHum
     StopSpeech
 
 End Sub
@@ -228,7 +231,8 @@ Public Sub PollPendingWork()
                 TraceActivate job("Trace")
                 On Error GoTo RequestFailed
                 If request.WaitForResponse(0) Then
-                    StopCorrectionHum
+                    ' gemini sonification code
+                    ' StopCorrectionHum
                     stage = "checking the reply"
                     fixed = ReadCorrectionResponse(request)
                     TraceBlock "Model reply (content, as received)", fixed
@@ -268,7 +272,8 @@ Public Sub PollPendingWork()
 RequestFailed:
     errorNumber = Err.Number
     errorDescription = Err.Description
-    StopCorrectionHum
+    ' gemini sonification code
+    ' StopCorrectionHum
     If stage = "checking the reply" And errorNumber <> ERR_HTTP Then
         ReportEditFailure ProviderName(model), stage, errorNumber, errorDescription
     ElseIf stage = "applying the correction" Then
