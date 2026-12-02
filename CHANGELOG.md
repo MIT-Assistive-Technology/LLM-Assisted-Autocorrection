@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.1
+- Fixed: Gemini sonification temporarily removed due to shorter wait times.
+
 ## 0.3.0
 - New: support for parallel typing when autocorrection or narration of previous paragraph is active.
 - Fixed: narration audio from being abruptly cut off
