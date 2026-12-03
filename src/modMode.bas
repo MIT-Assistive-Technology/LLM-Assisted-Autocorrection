@@ -6,10 +6,6 @@ Option Explicit
 ' The mode lives in memory for the Word session. What is actually available depends on the saved
 ' keys: no Gemini key means only Off; no ElevenLabs key + voice ID means no Narrate.
 
-Public Const MODE_OFF As Long = 0
-Public Const MODE_AUTOCORRECT As Long = 1
-Public Const MODE_NARRATE As Long = 2
-
 Private mMode As Long
 Private mModeSet As Boolean
 Private mClearAt As Date            ' when the status text may be cleared
@@ -24,9 +20,7 @@ Public Function CurrentMode() As Long
         mModeSet = True
     End If
 
-    CurrentMode = mMode
-    If CurrentMode = MODE_NARRATE And Not HasSpeechConfig() Then CurrentMode = MODE_AUTOCORRECT
-    If CurrentMode <> MODE_OFF And Not HasGeminiKey() Then CurrentMode = MODE_OFF
+    CurrentMode = EffectiveAutomationMode(mMode, HasGeminiKey(), HasSpeechConfig())
 
 End Function
 
@@ -87,14 +81,7 @@ Public Sub CycleMode()
         Exit Sub
     End If
 
-    Select Case CurrentMode()
-        Case MODE_AUTOCORRECT
-            If HasSpeechConfig() Then nextMode = MODE_NARRATE Else nextMode = MODE_OFF
-        Case MODE_NARRATE
-            nextMode = MODE_OFF
-        Case Else
-            nextMode = MODE_AUTOCORRECT
-    End Select
+    nextMode = NextAutomationMode(CurrentMode(), True, HasSpeechConfig())
 
     mMode = nextMode
     mModeSet = True

@@ -9,7 +9,7 @@ Option Explicit
 ' TO CHANGE MODEL: set GEMINI_MODEL in config.ini or edit MODEL_NAME below. Set
 ' GEMINI_REASONING to override the default effort. The provider (endpoint + which config.ini key to use)
 ' is worked out from the name in ResolveProvider. TO CHANGE PROMPT: edit SYSTEM_PROMPT and, if
-' the prompt expects it, BuildUserMessage / StripTextTags.
+' the prompt expects it, BuildUserMessage / NormalizeCorrectionReply.
 '
 ' Reuses the JSON helpers in modAutocorrect (Anthony's token-based OpenAI version, which is
 ' kept but no longer bound to a key).
@@ -24,9 +24,6 @@ Private Const SYSTEM_PROMPT As String = _
     "Output only the corrected line."
 
 Private Const MIN_CHARS As Long = 2            ' shorter paragraphs are not sent
-Private Const MAX_CHANGE_RATIO As Double = 0.3 ' reject replies whose length differs by more than this
-Private Const MAX_CHANGE_SLACK As Long = 10    ' ...plus this many characters, for short paragraphs
-
 Private mPromptedKeys As Object                ' keys typed into the fallback prompt, by config name
 Private mCorrectionQueue As Collection
 Private mPollScheduled As Boolean
@@ -302,15 +299,10 @@ End Function
 Private Function ApplyCorrectionResult(ByVal target As Range, _
     ByVal original As String, ByRef fixed As String) As Boolean
 
-    Dim lead As String
-    Dim trail As String
     Dim targetStart As Long
     Dim verified As Range
 
-    fixed = StripTextTags(fixed)
-    lead = Left$(original, Len(original) - Len(LTrim$(original)))
-    trail = Right$(original, Len(original) - Len(RTrim$(original)))
-    fixed = lead & Trim$(fixed) & trail
+    fixed = NormalizeCorrectionReply(original, fixed)
     TraceBlock "Reply after cleanup (tags stripped, spacing restored)", fixed
 
     If StrComp(fixed, original, vbBinaryCompare) = 0 Then
@@ -319,7 +311,7 @@ Private Function ApplyCorrectionResult(ByVal target As Range, _
         ApplyCorrectionResult = True
         Exit Function
     End If
-    If Not ReplyLooksSane(original, fixed) Then
+    If Not CorrectionReplyLooksSane(original, fixed) Then
         TraceLine "Result: rejected because the reply changed too much"
         Application.StatusBar = "Autocorrection reply was rejected; the paragraph was left unchanged."
         MsgBox ActiveModel() & "'s reply changed the text too much, so it was not applied.", _
@@ -328,7 +320,7 @@ Private Function ApplyCorrectionResult(ByVal target As Range, _
     End If
 
     targetStart = target.Start
-    ApplyDiff target, original, fixed
+    ApplyCorrectionDiff target, original, fixed
     Set verified = target.Document.Range(targetStart, targetStart + Len(fixed))
     If StrComp(verified.Text, fixed, vbBinaryCompare) <> 0 Then
         Err.Raise vbObjectError + 2003, "ApplyCorrectionResult", _
@@ -387,70 +379,25 @@ Private Function BuildUserMessage(ByVal paragraphText As String) As String
     BuildUserMessage = "<text>" & paragraphText & "</text>"
 End Function
 
-' If the model echoes the <text></text> wrapper back, drop it.
-Private Function StripTextTags(ByVal s As String) As String
-
-    Dim t As String
-
-    t = Trim$(s)
-    If LCase$(Left$(t, 6)) = "<text>" And LCase$(Right$(t, 7)) = "</text>" Then
-        t = Mid$(t, 7, Len(t) - 13)
-    End If
-    StripTextTags = t
-
-End Function
-
-' Guards against the model chatting, truncating, or rewriting instead of correcting.
-Private Function ReplyLooksSane(ByVal original As String, ByVal fixed As String) As Boolean
-
-    Dim allowed As Double
-
-    If Len(Trim$(fixed)) = 0 Then Exit Function
-
-    ' A single-paragraph input should come back as a single paragraph.
-    If InStr(original, vbCr) = 0 And InStr(original, vbLf) = 0 Then
-        If InStr(fixed, vbCr) > 0 Or InStr(fixed, vbLf) > 0 Then Exit Function
-    End If
-
-    allowed = MAX_CHANGE_RATIO * Len(original) + MAX_CHANGE_SLACK
-    If Abs(Len(fixed) - Len(original)) > allowed Then Exit Function
-
-    ReplyLooksSane = True
-
-End Function
-
 ' Rewrites only the span between the common start and common end of the two strings.
-Private Sub ApplyDiff(ByVal target As Range, ByVal original As String, ByVal fixed As String)
+Private Sub ApplyCorrectionDiff(ByVal target As Range, ByVal original As String, ByVal fixed As String)
 
-    Dim n As Long
-    Dim m As Long
     Dim prefixLen As Long
     Dim suffixLen As Long
     Dim edit As Range
 
-    n = Len(original)
-    m = Len(fixed)
-
     ' String offsets only map onto document positions when every character is plain text.
     ' With fields, shapes, etc. in the paragraph, fall back to replacing the whole range.
-    If target.End - target.Start <> n Then
+    If target.End - target.Start <> Len(original) Then
         target.Text = fixed
         Exit Sub
     End If
 
-    Do While prefixLen < n And prefixLen < m
-        If Mid$(original, prefixLen + 1, 1) <> Mid$(fixed, prefixLen + 1, 1) Then Exit Do
-        prefixLen = prefixLen + 1
-    Loop
-
-    Do While suffixLen < n - prefixLen And suffixLen < m - prefixLen
-        If Mid$(original, n - suffixLen, 1) <> Mid$(fixed, m - suffixLen, 1) Then Exit Do
-        suffixLen = suffixLen + 1
-    Loop
+    GetCorrectionDiffBounds original, fixed, prefixLen, suffixLen
 
     Set edit = target.Duplicate
     edit.SetRange target.Start + prefixLen, target.End - suffixLen
-    edit.Text = Mid$(fixed, prefixLen + 1, m - prefixLen - suffixLen)
+    edit.Text = Mid$(fixed, prefixLen + 1, Len(fixed) - prefixLen - suffixLen)
 
 End Sub
 

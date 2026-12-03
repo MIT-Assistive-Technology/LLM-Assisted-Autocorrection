@@ -10,7 +10,7 @@
 ## Workflow
 
 1. Branch off `main`, edit files in `src/`. **Never edit the `.dotm` directly**: it is a build output and is not committed.
-2. Build with `scripts\Build-Template.ps1`, copy `dist\LLMAutocorrect.dotm` into `%APPDATA%\Microsoft\Word\STARTUP`, restart Word, and try it by hand. There are no automated tests for the VBA; it drives Word and the network.
+2. Run `powershell -ExecutionPolicy Bypass -File scripts\Invoke-Tests.ps1` (see [VBA Regression Tests](TESTING.md)). Build with `scripts\Build-Template.ps1`, copy `dist\LLMAutocorrect.dotm` into `%APPDATA%\Microsoft\Word\STARTUP`, restart Word, and try it by hand. Both scripts require desktop Word and trusted VBA project access; live model and speech behavior should also be smoke-tested manually.
 3. Open a PR; one reviewer approves; merge to `main`.
 
 Prefer to iterate in the VBA editor (Alt+F11)? Import the `.bas` files from `src/`, and export your changes back to `src/` before committing.
@@ -25,7 +25,9 @@ Edit `MODEL_NAME` and `SYSTEM_PROMPT` at the top of `src/modCorrectParagraph.bas
 2. After merge, on any machine that meets the setup above: `git checkout main && git pull`, then `powershell -ExecutionPolicy Bypass -File scripts\Release.ps1`.
 3. That builds the template, zips it, and creates the GitHub release. The user's device installs it at its next sign-in (or via the desktop shortcut).
 
-Anyone on the team can do step 2; there is no CI because the build needs Word.
+Anyone on the team can do step 2. The template build and regression suite are not
+run on standard CI because they require desktop Word; see [VBA Regression Tests](TESTING.md)
+for the recommended self-hosted runner setup.
 
 ## Rules of the road
 
