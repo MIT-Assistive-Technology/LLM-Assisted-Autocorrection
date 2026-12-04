@@ -35,8 +35,10 @@ The text and mode rules are in production modules, but the test harness and
 assertions stay under `tests/`. `scripts/Build-Template.ps1` imports only `src/`,
 so test code is never shipped in the template.
 
-For a concise manual Word/API/audio smoke-test checklist, see
-[Manual E2E Checklist](../tests/manual/E2E-CHECKLIST.md).
+For manual Word/API/audio smoke tests, see the
+[Manual End to End Checklist](../tests/manual/END-TO-END-CHECKLIST.md). Add or
+update checklist cases when a change affects user-visible behavior, edge cases,
+or regression coverage.
 
 ## Scope and limitations
 

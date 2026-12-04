@@ -1,4 +1,4 @@
-# Manual E2E Checklist
+# Manual End to End Checklist
 
 Requires desktop Word and the installed template. Automated tests:
 
@@ -13,6 +13,9 @@ API use may incur cost. Never record keys. Mark each case **PASS**, **FAIL**, or
 failure tests.
 
 ## Cases
+
+Add or update cases when changes introduce user-visible behavior or new
+edge cases.
 
 | ID | Test | Expected |
 |---|---|---|
