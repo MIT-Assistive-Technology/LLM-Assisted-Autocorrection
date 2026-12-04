@@ -35,15 +35,18 @@ The text and mode rules are in production modules, but the test harness and
 assertions stay under `tests/`. `scripts/Build-Template.ps1` imports only `src/`,
 so test code is never shipped in the template.
 
+For a concise manual Word/API/audio smoke-test checklist, see
+[Manual E2E Checklist](../tests/manual/E2E-CHECKLIST.md).
+
 ## Scope and limitations
 
 These tests verify deterministic text and mode-rule functions only. They do not
 exercise live Word range editing, Enter/request/timer sequencing, cancellation,
 or narration playback. Those paths require Word interaction and/or provider
 boundaries that can be replaced with fakes; for now, smoke-test them manually
-with a disposable document and test credentials. Speech behavior should be
-tested with the configured ElevenLabs path; these tests make no speech-provider
-requests.
+with a disposable document and test credentials using the manual checklist.
+Speech behavior should be tested with the configured ElevenLabs path; automated
+pure-logic tests make no speech-provider requests.
 
 When adding cases, extend `tests/modPureLogicTests.bas` and keep test inputs
 small and non-sensitive. Keep pure rule functions free of Word object access,
