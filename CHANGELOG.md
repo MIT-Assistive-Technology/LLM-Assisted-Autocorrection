@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2
 - New: the "Change LLM Autocorrect Keys" desktop shortcut is now "LLM Autocorrect Settings" and opens a settings page. Existing shortcuts are renamed at the first sign-in after the update. Up and Down move through the settings, Enter edits the selected one, Esc closes. Each change is saved on its own, and a new API key is tested before it is saved. Trace logging can be turned on and off here too.
 - New: the correction prompt can be changed on the settings page (`CORRECTION_PROMPT` in config.ini; blank uses the default).
 - Changed: the default prompt now also tells the model not to add or rearrange words, and to leave math expressions, variable names, and symbols exactly as typed.
