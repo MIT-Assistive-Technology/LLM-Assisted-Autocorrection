@@ -8,7 +8,7 @@
 2. starts a looping correction hum while an asynchronous model request is in progress; the hum stops when the response arrives, the request fails, or Escape cancels it,
 3. starts one model request at a time; a shared `Application.OnTime` timer polls the request so Word remains available for typing,
 4. applies a reply only if its live range still exactly matches the captured text, preserving any newer edits,
-5. strips a stray `<text>` wrapper, restores original leading/trailing spaces, rejects replies that are empty, add line breaks, or differ in length by more than 30% (+10 characters), and rewrites only the changed span,
+5. strips a stray `<text>` wrapper, restores original leading/trailing spaces, rejects replies that are empty or add line breaks, and rewrites only the changed span,
 6. verifies the result using a fresh range because Word may shrink the edited range to the unchanged prefix,
 7. queues the complete corrected text for asynchronous narration only when the job was
    queued in Correction + Narration mode.

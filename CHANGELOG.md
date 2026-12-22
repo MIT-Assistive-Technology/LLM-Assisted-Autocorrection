@@ -4,6 +4,7 @@
 - New: the "Change LLM Autocorrect Keys" desktop shortcut is now "LLM Autocorrect Settings" and opens a settings page. Existing shortcuts are renamed at the first sign-in after the update. Up and Down move through the settings, Enter edits the selected one, Esc closes. Each change is saved on its own, and a new API key is tested before it is saved. Trace logging can be turned on and off here too.
 - New: the correction prompt can be changed on the settings page (`CORRECTION_PROMPT` in config.ini; blank uses the default).
 - Changed: the default prompt now also tells the model not to add or rearrange words, and to leave math expressions, variable names, and symbols exactly as typed.
+- Removed: the check that rejected a correction for changing the text too much. Only replies that are empty or add line breaks are rejected now.
 - Changed: trace logging is now automatic. Every corrected line's trace is saved to `%APPDATA%\LLMAutocorrect\traces\<document name>.trace.log` as it finishes. The `!!!` and `@@@` commands, the "Trace on" status, and the spoken "Logged trace." / "Trace on" / "Trace off" are removed; typing `!!!` or `@@@` is now ordinary text.
 - Changed: traces are shorter. They keep the paragraph, the model request and response, the model output with a timestamp, the result, and the speech status.
 - Changed: a trace file past 5 MB is renamed to `<document name>.trace.1.log` (replacing the previous one) and a new file is started, instead of logging stopping.

@@ -27,8 +27,6 @@ Private Const SYSTEM_PROMPT As String = _
     "Output only the corrected line."
 
 Private Const MIN_CHARS As Long = 2            ' shorter paragraphs are not sent
-Private Const MAX_CHANGE_RATIO As Double = 0.3 ' reject replies whose length differs by more than this
-Private Const MAX_CHANGE_SLACK As Long = 10    ' ...plus this many characters, for short paragraphs
 
 Private mPromptedKeys As Object                ' keys typed into the fallback prompt, by config name
 Private mCorrectionQueue As Collection
@@ -315,10 +313,10 @@ Private Function ApplyCorrectionResult(ByVal target As Range, _
         ApplyCorrectionResult = True
         Exit Function
     End If
-    If Not ReplyLooksSane(original, fixed) Then
-        TraceLine "Result: rejected because the reply changed too much"
+    If Not ReplyIsUsable(original, fixed) Then
+        TraceLine "Result: rejected because the reply was empty or had several lines"
         Application.StatusBar = "Autocorrection reply was rejected; the paragraph was left unchanged."
-        MsgBox ActiveModel() & "'s reply changed the text too much, so it was not applied.", _
+        MsgBox ActiveModel() & "'s reply was empty or had several lines, so it was not applied.", _
             vbExclamation, "Autocorrection"
         Exit Function
     End If
@@ -396,10 +394,9 @@ Private Function StripTextTags(ByVal s As String) As String
 
 End Function
 
-' Guards against the model chatting, truncating, or rewriting instead of correcting.
-Private Function ReplyLooksSane(ByVal original As String, ByVal fixed As String) As Boolean
-
-    Dim allowed As Double
+' False for a reply that would erase the paragraph or split it into several. How much the text changed
+' is deliberately not checked.
+Private Function ReplyIsUsable(ByVal original As String, ByVal fixed As String) As Boolean
 
     If Len(Trim$(fixed)) = 0 Then Exit Function
 
@@ -408,10 +405,7 @@ Private Function ReplyLooksSane(ByVal original As String, ByVal fixed As String)
         If InStr(fixed, vbCr) > 0 Or InStr(fixed, vbLf) > 0 Then Exit Function
     End If
 
-    allowed = MAX_CHANGE_RATIO * Len(original) + MAX_CHANGE_SLACK
-    If Abs(Len(fixed) - Len(original)) > allowed Then Exit Function
-
-    ReplyLooksSane = True
+    ReplyIsUsable = True
 
 End Function
 
