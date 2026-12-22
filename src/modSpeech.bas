@@ -157,8 +157,8 @@ Public Function SpeakCorrectedText(ByVal text As String, Optional ByVal quiet As
     voiceId = ConfigValue(SpeechVoiceName())
     If Len(apiKey) = 0 Or Len(voiceId) = 0 Then
         If Not mSpeechConfigWarned And Not quiet Then
-            MsgBox provider & " speech is not configured. Add " & SpeechKeyName() & " and " & _
-                SpeechVoiceName() & " to " & ConfigPath() & " and press Enter again.", _
+            MsgBox provider & " speech is not configured. Add your " & provider & " API key and voice ID " & _
+                "with the 'LLM Autocorrect Settings' shortcut on your desktop and press Enter again.", _
                 vbInformation, provider & " speech"
             mSpeechConfigWarned = True
         End If
@@ -181,7 +181,6 @@ Public Function SpeakCorrectedText(ByVal text As String, Optional ByVal quiet As
     Set priorTrace = TraceCurrent()
     If Not quiet Then Set trace = priorTrace
     item.Add "Trace", trace
-    If Not quiet Then TraceLine "Speech queued: " & provider & ", model " & model
     mSpeechQueue.Add item
     SpeakCorrectedText = True
     StartNextSpeechRequest
@@ -237,10 +236,8 @@ Public Function PollSpeechRequest() As Boolean
                 mSpeechProvider & " returned no audio data."
         End If
 
-        TraceLine "Speech audio: " & CStr(UBound(audio) - LBound(audio) + 1) & " bytes"
         If mSpeechProvider = "Cartesia" Then
             audio = FixStreamingWavHeader(audio, patched)
-            If patched Then TraceLine "Speech audio: streaming WAV header sizes filled in"
         End If
         If mSpeechRequestCached Then
             SaveAudioFile audio, mSpeechCachePath
@@ -385,7 +382,7 @@ Private Sub StartNextSpeechRequest()
             request.SetRequestHeader "Accept", "application/octet-stream"
             request.SetRequestHeader "xi-api-key", apiKey
         End If
-        TraceBlock "Speech request: " & mSpeechProvider & ", model " & mSpeechModel & ", voice " & voiceId, requestBody
+        TraceLine "Speech request: " & mSpeechProvider & ", model " & mSpeechModel & ", voice " & voiceId
         request.Send ToUtf8(requestBody)
         mSpeechQueue.Remove 1
         Set mSpeechRequest = request

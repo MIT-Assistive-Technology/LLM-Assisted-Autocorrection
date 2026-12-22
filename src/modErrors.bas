@@ -110,7 +110,7 @@ Private Sub ShowProblem(ByVal message As String, ByVal detail As String, ByVal s
 End Sub
 
 Private Function KeyHelp() As String
-    KeyHelp = "Please use the 'Change LLM Autocorrect Keys' shortcut on your desktop to fix it."
+    KeyHelp = "Please use the 'LLM Autocorrect Settings' shortcut on your desktop to fix it."
 End Function
 
 Private Sub ClassifyHttp(ByVal provider As String, ByVal model As String, ByVal status As Long, ByVal body As String, _
@@ -197,7 +197,7 @@ End Sub
 
 Private Sub SetBadVoice(ByVal provider As String, ByRef topic As String, ByRef message As String)
     topic = "voice"
-    message = "Your " & provider & " voice ID isn't valid, please check it with the 'Change LLM Autocorrect Keys' shortcut."
+    message = "Your " & provider & " voice ID isn't valid, please check it with the 'LLM Autocorrect Settings' shortcut."
 End Sub
 
 Private Function Contains(ByVal haystackLower As String, ByVal needleLower As String) As Boolean

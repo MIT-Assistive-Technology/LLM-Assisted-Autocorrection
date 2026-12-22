@@ -24,12 +24,16 @@ Updates
 Updates install themselves the next time you sign in to Windows. To update right
 now, close Word and double-click "Update LLM Autocorrect" on your Desktop.
 
-Change your voice or API keys
------------------------------
+Change your settings
+--------------------
+Double-click "LLM Autocorrect Settings" on your Desktop to open the settings
+page. Use the Up and Down arrows to move through the settings, Enter to edit the
+selected one, and Esc to close. You can change the correction prompt, API keys,
+voice IDs, Gemini model and reasoning, speech provider, and trace logging. Each
+change is saved right away, and a new API key is tested before it is saved.
+
 The macro and Enter binding are shipped in LLMAutocorrect.dotm. Do not edit the
-copy in Word's STARTUP folder. Run Install.cmd again and choose N when asked to
-replace the per-user config, then enter the Gemini key and optional ElevenLabs
-API key and voice ID. Alternatively, edit
+copy in Word's STARTUP folder. Alternatively, edit
 %APPDATA%\LLMAutocorrect\config.ini directly; changes apply without rebuilding
 the template or restarting Word.
 
@@ -46,11 +50,10 @@ Good to know
 - When configured, the corrected paragraph is also sent to ElevenLabs to generate speech.
   To change the key or voice later, edit ELEVENLABS_API_KEY and ELEVENLABS_VOICE_ID in
   %APPDATA%\LLMAutocorrect\config.ini. Changes apply immediately.
-- Trace logging: type !!! on a line of its own in Word and press Enter to save a full
-  trace of the previous line; type @@@ to save every line's trace until you type @@@ again.
+- Trace logging: a full trace of every line you correct is saved automatically.
   Traces contain your document text. They are kept in the "LLM Autocorrect Traces" folder
-  (desktop shortcut), one file per document, and are never deleted automatically.
-  Add TRACE_COMMANDS=off to config.ini to turn this off.
+  (desktop shortcut), one file per document; past 5 MB the file is renamed to .trace.1.log
+  and a new one is started. Add TRACE=off to config.ini to turn this off.
 - If something goes wrong, a message box says why. Running Install.cmd again
   tests your key and lets you re-enter it.
 

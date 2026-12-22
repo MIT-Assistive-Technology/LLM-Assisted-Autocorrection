@@ -113,14 +113,16 @@ $s.TargetPath = 'powershell.exe'
 $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$updateScript`" -Interactive"
 $s.Save()
 
-# --- Desktop shortcut for changing the API keys ------------------------------
-$keysLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Change LLM Autocorrect Keys.lnk'
+# --- Desktop shortcut for the settings page ----------------------------------
+$keysLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'LLM Autocorrect Settings.lnk'
+# Its name before the settings page existed.
+Remove-Item (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Change LLM Autocorrect Keys.lnk') -Force -ErrorAction SilentlyContinue
 $s = $sh.CreateShortcut($keysLnk)
 $s.TargetPath = 'powershell.exe'
 $s.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $appDir 'Set-Keys.ps1')`""
 $s.Save()
 
-# --- Desktop shortcut to the saved traces (!!! and @@@ in Word) -------------------
+# --- Desktop shortcut to the saved traces -------------------
 $traceDir = Join-Path $appDir 'traces'
 New-Item -ItemType Directory -Force $traceDir | Out-Null
 $s = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'LLM Autocorrect Traces.lnk'))
