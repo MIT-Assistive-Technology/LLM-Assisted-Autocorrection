@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+- New: the "Change LLM Autocorrect Keys" desktop shortcut is now "LLM Autocorrect Settings" and opens a settings page. Existing shortcuts are renamed at the first sign-in after the update. Up and Down move through the settings, Enter edits the selected one, Esc closes. Each change is saved on its own, and a new API key is tested before it is saved. Trace logging can be turned on and off here too.
+- New: the correction prompt can be changed on the settings page (`CORRECTION_PROMPT` in config.ini; blank uses the default).
+- Changed: the default prompt now also tells the model not to add or rearrange words, and to leave math expressions, variable names, and symbols exactly as typed.
+- Changed: trace logging is now automatic. Every corrected line's trace is saved to `%APPDATA%\LLMAutocorrect\traces\<document name>.trace.log` as it finishes. The `!!!` and `@@@` commands, the "Trace on" status, and the spoken "Logged trace." / "Trace on" / "Trace off" are removed; typing `!!!` or `@@@` is now ordinary text.
+- Changed: traces are shorter. They keep the paragraph, the model request and response, the model output with a timestamp, the result, and the speech status.
+- Changed: a trace file past 5 MB is renamed to `<document name>.trace.1.log` (replacing the previous one) and a new file is started, instead of logging stopping.
+- Changed: the setting is now `TRACE=off` in config.ini; `TRACE_COMMANDS=off` still works.
+
 ## 0.3.1
 - Fixed: Gemini sonification temporarily removed due to shorter wait times.
 
@@ -10,7 +19,7 @@
 
 ## 0.2.1
 - Fixed: the same words typed on a new line are now corrected (and narrated) like any other line. Skipping an unchanged line on Enter now depends on where the line is in the document as well as its text, so it only applies to pressing Enter again on a line you have not changed.
-- New: trace logging. Type `!!!` on a line of its own and press Enter to save the full trace of the previous line (the paragraph, the model request and reply, the checks, the speech call). Type `@@@` to save every line's trace until you type `@@@` again; this is spoken ("Trace on" / "Trace off") and shown in the status bar, and it is off again when Word restarts. The marker lines stay in the document. Traces are added to `%APPDATA%\LLMAutocorrect	races\<document name>.trace.log` (one file per document, never deleted automatically) and contain your document text but never an API key; the new "LLM Autocorrect Traces" desktop shortcut opens that folder. `!!!` is spoken as "Logged trace." Gemini's encrypted `thought_signature` value is shortened to a length note in traces. `TRACE_COMMANDS=off` in config.ini turns the commands and the recording off (default on).
+- New: trace logging. Type `!!!` on a line of its own and press Enter to save the full trace of the previous line (the paragraph, the model request and reply, the checks, the speech call). Type `@@@` to save every line's trace until you type `@@@` again; this is spoken ("Trace on" / "Trace off") and shown in the status bar, and it is off again when Word restarts. The marker lines stay in the document. Traces are added to `%APPDATA%\LLMAutocorrect\traces\<document name>.trace.log` (one file per document, never deleted automatically) and contain your document text but never an API key; the new "LLM Autocorrect Traces" desktop shortcut opens that folder. `!!!` is spoken as "Logged trace." Gemini's encrypted `thought_signature` value is shortened to a length note in traces. `TRACE_COMMANDS=off` in config.ini turns the commands and the recording off (default on).
 - New: Cartesia can be used instead of ElevenLabs for speech. Set `TTS_PROVIDER=cartesia` in config.ini and add `CARTESIA_API_KEY` and `CARTESIA_VOICE_ID`; the key-change shortcut now asks for these too. ElevenLabs stays the default.
 
 ## 0.2.0

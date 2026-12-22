@@ -8,8 +8,9 @@ Option Explicit
 '
 ' TO CHANGE MODEL: set GEMINI_MODEL in config.ini or edit MODEL_NAME below. Set
 ' GEMINI_REASONING to override the default effort. The provider (endpoint + which config.ini key to use)
-' is worked out from the name in ResolveProvider. TO CHANGE PROMPT: edit SYSTEM_PROMPT and, if
-' the prompt expects it, BuildUserMessage / StripTextTags.
+' is worked out from the name in ResolveProvider. TO CHANGE PROMPT: set CORRECTION_PROMPT in
+' config.ini (the settings page does this), or edit the default in SYSTEM_PROMPT below (and in
+' installer/files/Set-Keys.ps1) and, if the prompt expects it, BuildUserMessage / StripTextTags.
 '
 ' Reuses the JSON helpers in modAutocorrect (Anthony's token-based OpenAI version, which is
 ' kept but no longer bound to a key).
@@ -21,6 +22,8 @@ Private Const SYSTEM_PROMPT As String = _
     "Fix the typing errors in the text inside <text></text>. " & _
     "Reconstruct garbled words from context, including lost short words and contractions " & _
     "(""let's"", ""I am""). Keep the original wording and minimally correct grammar, if necessary. " & _
+    "Do not add or rearrange words. " & _
+    "Leave math expressions, variable names, and symbols exactly as typed. " & _
     "Output only the corrected line."
 
 Private Const MIN_CHARS As Long = 2            ' shorter paragraphs are not sent
@@ -47,11 +50,6 @@ Public Sub EnterAndCorrectParagraph()
     Dim paragraphText As String
     Dim mode As Long
     Dim model As String
-
-    If TraceHandleCommand() Then
-        Selection.TypeParagraph
-        Exit Sub
-    End If
 
     mode = CurrentMode()
     If mode = MODE_OFF Then
@@ -115,7 +113,6 @@ Private Sub QueueCorrection(ByVal target As Range, ByVal original As String, _
     job.Add "Model", model
     Set trace = TraceBegin(original, mode, target.Document)
     job.Add "Trace", trace
-    TraceLine "Correction queued"
     TraceDetach
     mCorrectionQueue.Add job
 
@@ -235,7 +232,7 @@ Public Sub PollPendingWork()
                     ' StopCorrectionHum
                     stage = "checking the reply"
                     fixed = ReadCorrectionResponse(request)
-                    TraceBlock "Model reply (content, as received)", fixed
+                    TraceBlock "Model output " & Format$(Now, "yyyy-mm-dd hh:nn:ss"), fixed
                     Set target = job("Target")
                     original = CStr(job("Original"))
 
@@ -311,7 +308,6 @@ Private Function ApplyCorrectionResult(ByVal target As Range, _
     lead = Left$(original, Len(original) - Len(LTrim$(original)))
     trail = Right$(original, Len(original) - Len(RTrim$(original)))
     fixed = lead & Trim$(fixed) & trail
-    TraceBlock "Reply after cleanup (tags stripped, spacing restored)", fixed
 
     If StrComp(fixed, original, vbBinaryCompare) = 0 Then
         TraceLine "Result: no change needed"
@@ -503,6 +499,12 @@ Private Function ActiveModel() As String
 
 End Function
 
+Private Function ActivePrompt() As String
+
+    ActivePrompt = ConfigValue("CORRECTION_PROMPT", SYSTEM_PROMPT)
+
+End Function
+
 ' Sends model and messages, plus reasoning_effort for Gemini. Options such as temperature and max_tokens are rejected or
 ' behave differently on some models, so leaving them out keeps the model name freely swappable.
 Private Function StartCorrectionRequest(ByVal paragraphText As String, _
@@ -528,7 +530,7 @@ Private Function StartCorrectionRequest(ByVal paragraphText As String, _
     End If
 
     requestBody = "{""model"":""" & JsonEscape(model) & """," & reasoning & _
-        """messages"":[{""role"":""system"",""content"":""" & JsonEscape(SYSTEM_PROMPT) & """}," & _
+        """messages"":[{""role"":""system"",""content"":""" & JsonEscape(ActivePrompt()) & """}," & _
         "{""role"":""user"",""content"":""" & JsonEscape(BuildUserMessage(paragraphText)) & """}]}"
 
     TraceBlock "LLM request: POST " & apiUrl, requestBody

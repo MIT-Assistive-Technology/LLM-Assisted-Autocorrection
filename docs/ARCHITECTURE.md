@@ -13,8 +13,8 @@
 7. queues the complete corrected text for asynchronous narration only when the job was
    queued in Correction + Narration mode.
 
-With a selection, Enter just inserts a paragraph. Enter midway through a paragraph splits at the caret and corrects only the text before the split. Requests are processed in Enter order. Errors are reported in a message box. The prompt is the
-`SYSTEM_PROMPT` constant at the top of the module; the configured model is described below.
+With a selection, Enter just inserts a paragraph. Enter midway through a paragraph splits at the caret and corrects only the text before the split. Requests are processed in Enter order. Errors are reported in a message box. The prompt is
+`CORRECTION_PROMPT` in `config.ini` if set, otherwise the `SYSTEM_PROMPT` constant at the top of the module; the configured model is described below.
 
 ### Automation modes
 
@@ -45,6 +45,7 @@ Anthony's `EnterAndCorrectLastParagraph` is kept (OpenAI `gpt-4o-mini`, needs `O
 - `src/*.bas` is the source of truth. `scripts/Build-Template.ps1` imports it into a fresh document through Word COM, names the VBA project `AutocorrectMacros`, binds the trigger key to the bare macro name `modCorrectParagraph.EnterAndCorrectParagraph`, and saves `dist\LLMAutocorrect.dotm`. The timer callback name passed to `Application.OnTime` is the module-qualified `modCorrectParagraph.PollPendingWork`; in Word, including the VBA project name prevents the timer from dispatching it. Word records a bound macro in the file's macro table (`word/vbaData.xml`) only if it resolves the name to the project being built. If a copy of the template is already installed, Word loads it into the build session too and resolves to that copy, leaving the new file with an empty macro table and a key that does nothing. The build therefore unloads the installed copy for its session, and afterwards checks that the key map points at a macro listed in the table, failing otherwise.
 - The template lives in Word's STARTUP folder, so it loads with every Word session. The key binding is stored inside the template.
 - `src/modConfig.bas` reads `%APPDATA%\LLMAutocorrect\config.ini`. The installer asks for the Gemini key (required, since the default model is a Gemini model) and writes it there; a key for another provider, such as `OPENAI_API_KEY=...`, can be added to the file by hand; the module asks with a prompt only if the file has none for the chosen model's provider. The file is outside the template, so updates never touch it.
+- `installer/files/Set-Keys.ps1` is the settings page behind the "LLM Autocorrect Settings" shortcut: a Windows Forms list (arrow keys, Enter to edit) that writes one setting at a time to `config.ini`. Settings left at their default are stored blank, so new defaults reach existing users. The script keeps its original name because already-installed updaters copy files by name.
 - The STARTUP `.dotm` is a generated, per-user installed copy; it is not the editable source. To update VBA behavior, change `src/*.bas`, build with `scripts\Build-Template.ps1`, and install the result with `installer\Install.cmd` or `scripts\Release.ps1 -NoPublish` followed by the bundled installer. Each user configures their own API keys and voice ID during installation or in their own `%APPDATA%\LLMAutocorrect\config.ini`; these values never enter the shared template or ZIP.
 - Speech credentials are optional. In Correction + Narration mode, successfully processed paragraphs are sent to the configured provider, ElevenLabs or Cartesia. A shared timer polls requests and Windows MCI plays the returned WAV asynchronously from a temporary file. Cached announcements are also copied to a temporary file for playback because MCI rejects long filenames; the cached original is retained. The timer checks MCI playback status, and later narration and cached announcements wait until earlier playback finishes. The temporary WAV is removed when playback finishes or is stopped. Speech errors are reported without blocking typing.
 - The installer and updater place `enter-ping.wav` and `correction-hum.wav` in `%APPDATA%\LLMAutocorrect`. The ping plays on Enter, including during narration; the hum loops while a model request is in progress unless narration is playing. No audio configuration or files from the user are required. If a sound file cannot be played, a warning is shown and autocorrection continues without that sound.
@@ -61,16 +62,16 @@ Anthony's `EnterAndCorrectLastParagraph` is kept (OpenAI `gpt-4o-mini`, needs `O
 
 ## Trace logging
 
-When trace commands are enabled, type `!!!` on its own line and press Enter to save the most recently
-completed trace, or `@@@` to toggle saving traces for subsequent corrections. The marker stays in the
-document and is not sent to the model. Traces follow each queued correction and its speech request
-independently; a trace finishes after its speech request starts playback or fails, so a pending job
-is not yet available to `!!!`. Continuous tracing applies to jobs queued while it is on.
+Every pass of Enter that does work is traced and saved automatically; there are no commands to type.
+Traces follow each queued correction and its speech request independently; a trace is written when it
+finishes, after its speech request starts playback or fails (or right away when no speech is queued).
 
 Traces are appended to `%APPDATA%\LLMAutocorrect\traces\<document name>.trace.log` and contain
-document text and request and response bodies, but not API keys. Treat them as private.
-`TRACE_COMMANDS=off` in `config.ini` disables recording and the commands. Trace files are not
-automatically deleted and stop growing at 5 MB.
+the paragraph, the model request and response, the model output with the time it arrived, the result,
+and the speech status, but not API keys. Treat them as private.
+`TRACE=off` in `config.ini` disables recording (the older `TRACE_COMMANDS=off` still works). Trace
+files are not automatically deleted; past 5 MB a file is renamed to `<document name>.trace.1.log`
+(replacing the previous one) and a new file is started.
 
 ## Speech configuration
 
