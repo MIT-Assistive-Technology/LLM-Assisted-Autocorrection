@@ -23,8 +23,17 @@ $defaultPrompt = 'Fix the typing errors in the text inside <text></text>. ' +
     'Reconstruct garbled words from context, including lost short words and contractions ' +
     '("let''s", "I am"). Keep the original wording and minimally correct grammar, if necessary. ' +
     'Do not add or rearrange words. ' +
-    'Leave math expressions, variable names, and symbols exactly as typed. ' +
-    'Output only the corrected line.'
+    'Return the corrected line twice, in exactly this format: <written>...</written><spoken>...</spoken>. ' +
+    'In written, copy math expressions, variable names, and symbols character for character: ' +
+    'never add spaces, operators, or parentheses to them (A+nd-2x stays A+nd-2x). ' +
+    'In spoken, use the same line, but write all math out in words as it should be read aloud: ' +
+    'write numbers in math as words, name every operator, and say "times" wherever multiplication is implied ' +
+    '(2x is "two times x", nd is "n times d", pi r^2 is "pi times r squared"). ' +
+    'In math, always say "open parenthesis" and "close parenthesis", with "times" between factors ' +
+    '((x+1)(y-2) is "open parenthesis x plus one close parenthesis times open parenthesis y minus two close parenthesis"). ' +
+    'Leave everything outside math unchanged, including its parentheses and numbers. ' +
+    'If there is no math, spoken is identical to written. ' +
+    'Output nothing else.'
 $defaultModel = 'gemini-3-flash-preview'
 $defaultEffort = 'minimal'
 
