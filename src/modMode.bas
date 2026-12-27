@@ -43,11 +43,7 @@ End Function
 ' Shows the mode in the status bar for a couple of seconds, then clears it.
 Public Sub ShowModeStatus()
 
-    Dim text As String
-
-    text = "Autocorrect Automation: " & ModeLabel(CurrentMode())
-    If TraceContinuous() Then text = text & " | Trace on"
-    ShowStatus text
+    ShowStatus "Autocorrect Automation: " & ModeLabel(CurrentMode())
 
 End Sub
 
@@ -83,7 +79,7 @@ Public Sub CycleMode()
     If Not HasGeminiKey() Then
         mMode = MODE_OFF
         mModeSet = True
-        ShowStatus "Autocorrect Automation: Off (add a Gemini API key to config.ini to turn it on)"
+        ShowStatus "Autocorrect Automation: Off (add a Gemini API key in LLM Autocorrect Settings to turn it on)"
         Exit Sub
     End If
 

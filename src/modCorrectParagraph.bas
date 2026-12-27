@@ -8,8 +8,9 @@ Option Explicit
 '
 ' TO CHANGE MODEL: set GEMINI_MODEL in config.ini or edit MODEL_NAME below. Set
 ' GEMINI_REASONING to override the default effort. The provider (endpoint + which config.ini key to use)
-' is worked out from the name in ResolveProvider. TO CHANGE PROMPT: edit SYSTEM_PROMPT and, if
-' the prompt expects it, BuildUserMessage / StripTextTags.
+' is worked out from the name in ResolveProvider. TO CHANGE PROMPT: set CORRECTION_PROMPT in
+' config.ini (the settings page does this), or edit the default in SYSTEM_PROMPT below (and in
+' installer/files/Set-Keys.ps1) and, if the prompt expects it, BuildUserMessage / StripTextTags.
 '
 ' Reuses the JSON helpers in modAutocorrect (Anthony's token-based OpenAI version, which is
 ' kept but no longer bound to a key).
@@ -21,11 +22,11 @@ Private Const SYSTEM_PROMPT As String = _
     "Fix the typing errors in the text inside <text></text>. " & _
     "Reconstruct garbled words from context, including lost short words and contractions " & _
     "(""let's"", ""I am""). Keep the original wording and minimally correct grammar, if necessary. " & _
+    "Do not add or rearrange words. " & _
+    "Leave math expressions, variable names, and symbols exactly as typed. " & _
     "Output only the corrected line."
 
 Private Const MIN_CHARS As Long = 2            ' shorter paragraphs are not sent
-Private Const MAX_CHANGE_RATIO As Double = 0.3 ' reject replies whose length differs by more than this
-Private Const MAX_CHANGE_SLACK As Long = 10    ' ...plus this many characters, for short paragraphs
 
 Private mPromptedKeys As Object                ' keys typed into the fallback prompt, by config name
 Private mCorrectionQueue As Collection
@@ -47,11 +48,6 @@ Public Sub EnterAndCorrectParagraph()
     Dim paragraphText As String
     Dim mode As Long
     Dim model As String
-
-    If TraceHandleCommand() Then
-        Selection.TypeParagraph
-        Exit Sub
-    End If
 
     mode = CurrentMode()
     If mode = MODE_OFF Then
@@ -115,7 +111,6 @@ Private Sub QueueCorrection(ByVal target As Range, ByVal original As String, _
     job.Add "Model", model
     Set trace = TraceBegin(original, mode, target.Document)
     job.Add "Trace", trace
-    TraceLine "Correction queued"
     TraceDetach
     mCorrectionQueue.Add job
 
@@ -235,7 +230,7 @@ Public Sub PollPendingWork()
                     ' StopCorrectionHum
                     stage = "checking the reply"
                     fixed = ReadCorrectionResponse(request)
-                    TraceBlock "Model reply (content, as received)", fixed
+                    TraceBlock "Model output " & Format$(Now, "yyyy-mm-dd hh:nn:ss"), fixed
                     Set target = job("Target")
                     original = CStr(job("Original"))
 
@@ -311,7 +306,6 @@ Private Function ApplyCorrectionResult(ByVal target As Range, _
     lead = Left$(original, Len(original) - Len(LTrim$(original)))
     trail = Right$(original, Len(original) - Len(RTrim$(original)))
     fixed = lead & Trim$(fixed) & trail
-    TraceBlock "Reply after cleanup (tags stripped, spacing restored)", fixed
 
     If StrComp(fixed, original, vbBinaryCompare) = 0 Then
         TraceLine "Result: no change needed"
@@ -319,10 +313,10 @@ Private Function ApplyCorrectionResult(ByVal target As Range, _
         ApplyCorrectionResult = True
         Exit Function
     End If
-    If Not ReplyLooksSane(original, fixed) Then
-        TraceLine "Result: rejected because the reply changed too much"
+    If Not ReplyIsUsable(original, fixed) Then
+        TraceLine "Result: rejected because the reply was empty or had several lines"
         Application.StatusBar = "Autocorrection reply was rejected; the paragraph was left unchanged."
-        MsgBox ActiveModel() & "'s reply changed the text too much, so it was not applied.", _
+        MsgBox ActiveModel() & "'s reply was empty or had several lines, so it was not applied.", _
             vbExclamation, "Autocorrection"
         Exit Function
     End If
@@ -400,10 +394,9 @@ Private Function StripTextTags(ByVal s As String) As String
 
 End Function
 
-' Guards against the model chatting, truncating, or rewriting instead of correcting.
-Private Function ReplyLooksSane(ByVal original As String, ByVal fixed As String) As Boolean
-
-    Dim allowed As Double
+' False for a reply that would erase the paragraph or split it into several. How much the text changed
+' is deliberately not checked.
+Private Function ReplyIsUsable(ByVal original As String, ByVal fixed As String) As Boolean
 
     If Len(Trim$(fixed)) = 0 Then Exit Function
 
@@ -412,10 +405,7 @@ Private Function ReplyLooksSane(ByVal original As String, ByVal fixed As String)
         If InStr(fixed, vbCr) > 0 Or InStr(fixed, vbLf) > 0 Then Exit Function
     End If
 
-    allowed = MAX_CHANGE_RATIO * Len(original) + MAX_CHANGE_SLACK
-    If Abs(Len(fixed) - Len(original)) > allowed Then Exit Function
-
-    ReplyLooksSane = True
+    ReplyIsUsable = True
 
 End Function
 
@@ -503,6 +493,12 @@ Private Function ActiveModel() As String
 
 End Function
 
+Private Function ActivePrompt() As String
+
+    ActivePrompt = ConfigValue("CORRECTION_PROMPT", SYSTEM_PROMPT)
+
+End Function
+
 ' Sends model and messages, plus reasoning_effort for Gemini. Options such as temperature and max_tokens are rejected or
 ' behave differently on some models, so leaving them out keeps the model name freely swappable.
 Private Function StartCorrectionRequest(ByVal paragraphText As String, _
@@ -528,7 +524,7 @@ Private Function StartCorrectionRequest(ByVal paragraphText As String, _
     End If
 
     requestBody = "{""model"":""" & JsonEscape(model) & """," & reasoning & _
-        """messages"":[{""role"":""system"",""content"":""" & JsonEscape(SYSTEM_PROMPT) & """}," & _
+        """messages"":[{""role"":""system"",""content"":""" & JsonEscape(ActivePrompt()) & """}," & _
         "{""role"":""user"",""content"":""" & JsonEscape(BuildUserMessage(paragraphText)) & """}]}"
 
     TraceBlock "LLM request: POST " & apiUrl, requestBody

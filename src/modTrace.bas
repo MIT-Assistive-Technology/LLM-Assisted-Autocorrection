@@ -1,45 +1,31 @@
 Attribute VB_Name = "modTrace"
 Option Explicit
 
-' Trace logging: a full record of what one press of Enter did (the paragraph, every request and
-' response, the checks, the speech call), written on request. Typed commands, on a line of their own:
+' Trace logging: a full record of what one press of Enter did (the paragraph, the model
+' request, response and output, the result, the speech call). Every pass is saved automatically when it
+' finishes.
 '
-'   !!!   saves the trace of the previous line.
-'   @@@   starts saving every line's trace, until @@@ is typed again. Session only: restarting Word
-'         turns it off. The status bar shows "Trace on" while it runs.
-'
-' The marker lines stay in the document. TRACE_COMMANDS=off in config.ini disables the commands and the
-' recording (default on).
+' TRACE=off in config.ini turns recording off (default on). The older TRACE_COMMANDS key is still read.
 '
 ' Every trace goes to %APPDATA%\LLMAutocorrect\traces\<document name>.trace.log; later traces for the
-' same document are added to the end of that file. A trace holds document text, request and response
-' bodies, and never an API key. debug.log is separate and only has timings.
+' same document are added to the end of that file. When that file passes MAX_FILE_BYTES it is renamed to
+' <document name>.trace.1.log (replacing any older one) and a new file is started. A trace holds document
+' text, request and response bodies, and never an API key. debug.log is separate and only has timings.
 
-Private Const MARK_LAST As String = "!!!"
-Private Const MARK_ALL As String = "@@@"
 Private Const MAX_PASS_CHARS As Long = 200000       ' one trace stops growing here
 Private Const MAX_BLOCK_CHARS As Long = 20000       ' one request/response body is cut here
-Private Const MAX_FILE_BYTES As Long = 5000000      ' a trace file stops taking more here
+Private Const MAX_FILE_BYTES As Long = 5000000      ' a trace file is rotated past this size
 
 Private mPass As Object
 
-Private mLast As String             ' the finished trace of the previous line
-Private mLastDocName As String
-Private mLastDocPath As String
-Private mLastSaved As Boolean
-
-Private mContinuous As Boolean
-
 Public Function TraceEnabled() As Boolean
-    Select Case LCase$(Trim$(ConfigValue("TRACE_COMMANDS", "on")))
+    Dim v As String
+    v = ConfigValue("TRACE", "")
+    If Len(Trim$(v)) = 0 Then v = ConfigValue("TRACE_COMMANDS", "on")
+    Select Case LCase$(Trim$(v))
         Case "off", "false", "no", "0": TraceEnabled = False
         Case Else: TraceEnabled = True
     End Select
-End Function
-
-' True while @@@ tracing is on.
-Public Function TraceContinuous() As Boolean
-    TraceContinuous = mContinuous
 End Function
 
 ' ---------------------------------------------------------------------------------------------
@@ -55,7 +41,6 @@ Public Function TraceBegin(ByVal paragraphText As String, ByVal mode As Long, By
     mPass.Add "Start", NowMs()
     mPass.Add "DocName", doc.Name
     mPass.Add "DocPath", doc.FullName
-    mPass.Add "Save", mContinuous
     mPass.Add "Text", "=== Trace " & Format$(Now, "yyyy-mm-dd hh:nn:ss") & " ===" & vbCrLf & _
         "Document: " & doc.FullName & vbCrLf & "Mode: " & ModeLabel(mode) & vbCrLf
     TraceBlock "Paragraph (input)", paragraphText
@@ -127,11 +112,7 @@ End Function
 Public Sub TraceEnd()
 
     If mPass Is Nothing Then Exit Sub
-    mLast = CStr(mPass("Text")) & vbCrLf
-    mLastDocName = CStr(mPass("DocName"))
-    mLastDocPath = CStr(mPass("DocPath"))
-    mLastSaved = False
-    If CBool(mPass("Save")) Then mLastSaved = WriteTrace(mLast, mLastDocName, mLastDocPath)
+    WriteTrace CStr(mPass("Text")) & vbCrLf, CStr(mPass("DocName")), CStr(mPass("DocPath"))
     Set mPass = Nothing
 
 End Sub
@@ -141,76 +122,6 @@ Private Sub AddToPass(ByVal s As String)
     If Len(CStr(mPass("Text"))) > MAX_PASS_CHARS Then Exit Sub
     mPass("Text") = CStr(mPass("Text")) & s
     If Len(CStr(mPass("Text"))) > MAX_PASS_CHARS Then mPass("Text") = CStr(mPass("Text")) & vbCrLf & "[trace cut: too long]" & vbCrLf
-
-End Sub
-
-' ---------------------------------------------------------------------------------------------
-' The typed commands
-' ---------------------------------------------------------------------------------------------
-
-' Called on Enter before anything else. True if the paragraph under the cursor is a trace command (it
-' has been carried out; the caller just types the new line).
-Public Function TraceHandleCommand() As Boolean
-
-    Dim t As String
-
-    On Error GoTo Done
-    If Not TraceEnabled() Then Exit Function
-    If Selection.Type <> wdSelectionIP Then Exit Function
-
-    t = Selection.Paragraphs(1).Range.Text
-    t = Trim$(Replace(Replace(Replace(t, vbCr, ""), vbLf, ""), Chr$(7), ""))
-
-    Select Case t
-        Case MARK_LAST
-            SaveLastTrace
-            TraceHandleCommand = True
-        Case MARK_ALL
-            ToggleContinuous
-            TraceHandleCommand = True
-    End Select
-
-Done:
-End Function
-
-Private Sub SaveLastTrace()
-
-    If mContinuous Then
-        ShowStatus "Autocorrect Automation: Trace is on, every line is already being saved"
-    ElseIf Len(mLast) = 0 Then
-        ShowStatus "Autocorrect Automation: No trace to save yet"
-    ElseIf mLastSaved Then
-        ShowStatus "Autocorrect Automation: That trace was already saved"
-    ElseIf WriteTrace(mLast, mLastDocName, mLastDocPath) Then
-        mLastSaved = True
-        ShowStatus "Autocorrect Automation: Trace saved to " & TraceFileName(mLastDocName)
-        If HasSpeechConfig() Then SpeakCorrectedText "Logged trace.", True, True
-    Else
-        ShowStatus "Autocorrect Automation: The trace could not be saved"
-    End If
-
-End Sub
-
-Private Sub ToggleContinuous()
-
-    Dim docName As String
-    Dim docPath As String
-
-    On Error Resume Next
-    docName = ActiveDocument.Name
-    docPath = ActiveDocument.FullName
-    On Error GoTo 0
-
-    mContinuous = Not mContinuous
-    If mContinuous Then
-        WriteTrace "--- Trace on " & Format$(Now, "yyyy-mm-dd hh:nn:ss") & " ---" & vbCrLf & vbCrLf, docName, docPath
-        ShowStatus "Autocorrect Automation: Trace on"
-        If HasSpeechConfig() Then SpeakCorrectedText "Trace on.", True, True
-    Else
-        WriteTrace "--- Trace off " & Format$(Now, "yyyy-mm-dd hh:nn:ss") & " ---" & vbCrLf & vbCrLf, docName, docPath
-        ShowStatus "Autocorrect Automation: Trace off"
-        If HasSpeechConfig() Then SpeakCorrectedText "Trace off.", True, True
-    End If
 
 End Sub
 
@@ -238,7 +149,8 @@ Private Function TraceFileName(ByVal docName As String) As String
 
 End Function
 
-' Adds text to the document's trace file (UTF-8). False if it could not be written or the file is full.
+' Adds text to the document's trace file (UTF-8), rotating it first if it is full. False if it could
+' not be written.
 Private Function WriteTrace(ByVal text As String, ByVal docName As String, ByVal docPath As String) As Boolean
 
     Dim path As String
@@ -254,13 +166,10 @@ Private Function WriteTrace(ByVal text As String, ByVal docName As String, ByVal
     MkDirSafe TraceFolder()
     path = TraceFolder() & "\" & TraceFileName(docName)
 
-    isNew = (Len(Dir$(path)) = 0)
-    If Not isNew Then
-        If FileLen(path) > MAX_FILE_BYTES Then
-            mContinuous = False
-            Exit Function
-        End If
+    If Len(Dir$(path)) > 0 Then
+        If FileLen(path) > MAX_FILE_BYTES Then RotateTrace path
     End If
+    isNew = (Len(Dir$(path)) = 0)
 
     If isNew Then
         text = "LLM Autocorrect trace for " & docPath & vbCrLf & _
@@ -297,6 +206,19 @@ Failed:
     LogLine "trace write failed: " & Err.Number & " " & Err.Description
 
 End Function
+
+' Renames a full trace file to <name>.trace.1.log, replacing the previous one, so a new file starts.
+Private Sub RotateTrace(ByVal path As String)
+
+    Dim oldPath As String
+
+    On Error Resume Next
+    oldPath = Left$(path, Len(path) - Len(".log")) & ".1.log"
+    If Len(Dir$(oldPath)) > 0 Then Kill oldPath
+    Name path As oldPath
+    If Err.Number <> 0 Then LogLine "trace rotate failed: " & Err.Number & " " & Err.Description
+
+End Sub
 
 Private Sub MkDirSafe(ByVal folder As String)
     On Error Resume Next

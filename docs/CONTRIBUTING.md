@@ -10,14 +10,22 @@
 ## Workflow
 
 1. Branch off `main`, edit files in `src/`. **Never edit the `.dotm` directly**: it is a build output and is not committed.
-2. Build with `scripts\Build-Template.ps1`, copy `dist\LLMAutocorrect.dotm` into `%APPDATA%\Microsoft\Word\STARTUP`, restart Word, and try it by hand. There are no automated tests for the VBA; it drives Word and the network.
+2. Build, install, and try it by hand. There are no automated tests for the VBA; it drives Word and the network.
+   1. Save your work and close Word completely.
+   2. Build: `powershell -ExecutionPolicy Bypass -File scripts\Build-Template.ps1`. This only creates `dist\LLMAutocorrect.dotm`; Word does not use it yet.
+   3. Install: double-click `installer\Install.cmd`. It installs the template you just built, the settings page, and the desktop shortcuts. Copying only the `.dotm` leaves the old settings page and shortcut in place. If it asks whether to keep your saved keys, press Enter to keep them.
+   4. Open Word normally (not the file in `dist`), type `teh cat sat`, press Enter, and wait a few seconds for the correction.
+
+   If Enter does nothing, go to **File > Options > Add-ins > Manage: Disabled Items > Go**. If LLMAutocorrect is listed, enable it and restart Word.
+
+   You do not need to run a macro by hand. If you do, use `EnterAndCorrectParagraph`; `EnterAndCorrectLastParagraph` is the older OpenAI version and asks for an OpenAI key.
 3. Open a PR; one reviewer approves; merge to `main`.
 
 Prefer to iterate in the VBA editor (Alt+F11)? Import the `.bas` files from `src/`, and export your changes back to `src/` before committing.
 
 ## Changing the model or prompt
 
-Edit `MODEL_NAME` and `SYSTEM_PROMPT` at the top of `src/modCorrectParagraph.bas`. The provider and the `config.ini` key it uses are worked out from the model name in `ResolveProvider` (names starting `gemini`/`gemma` use Google, everything else uses OpenAI). If the new prompt expects a different input format, edit `BuildUserMessage` too. To add a provider, add a branch in `ResolveProvider` and a row in `installer\files\Test-Keys.ps1`.
+Edit `MODEL_NAME` and `SYSTEM_PROMPT` at the top of `src/modCorrectParagraph.bas`, and the matching defaults at the top of `installer/files/Set-Keys.ps1`. To try a prompt or model without rebuilding, use the settings page (or set `CORRECTION_PROMPT` / `GEMINI_MODEL` in `config.ini`). The provider and the `config.ini` key it uses are worked out from the model name in `ResolveProvider` (names starting `gemini`/`gemma` use Google, everything else uses OpenAI). If the new prompt expects a different input format, edit `BuildUserMessage` too. To add a provider, add a branch in `ResolveProvider` and a row in `installer\files\Test-Keys.ps1`.
 
 ## Shipping a release
 

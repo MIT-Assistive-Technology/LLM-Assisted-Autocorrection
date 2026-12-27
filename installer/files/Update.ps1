@@ -18,6 +18,16 @@ function Say($msg) {
     if ($Interactive) { Write-Host $msg }
 }
 
+# The settings shortcut used to be called 'Change LLM Autocorrect Keys'. Checked on every run, not only when
+# updating: the update that brings this script in is carried out by the previous version of it.
+function Rename-SettingsShortcut {
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $old = Join-Path $desktop 'Change LLM Autocorrect Keys.lnk'
+    if (-not (Test-Path $old)) { return }
+    try { Move-Item $old (Join-Path $desktop 'LLM Autocorrect Settings.lnk') -Force }
+    catch { Say "Could not rename the settings shortcut: $($_.Exception.Message)" }
+}
+
 function Run-Update {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $installed = [version]'0.0.0'
@@ -61,7 +71,7 @@ function Run-Update {
         }
 
         # Installs from before Set-Keys.ps1 existed have no shortcut for it yet.
-        $keysLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Change LLM Autocorrect Keys.lnk'
+        $keysLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'LLM Autocorrect Settings.lnk'
         if (-not (Test-Path $keysLnk)) {
             $s = (New-Object -ComObject WScript.Shell).CreateShortcut($keysLnk)
             $s.TargetPath = 'powershell.exe'
@@ -88,6 +98,7 @@ function Run-Update {
 }
 
 New-Item -ItemType Directory -Force $appDir | Out-Null
+Rename-SettingsShortcut
 $code = Run-Update
 if ($Interactive) { Write-Host ''; Read-Host 'Press Enter to close' | Out-Null }
 exit $code
