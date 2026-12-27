@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- New: math stays as typed in the document but is read aloud in words, with "times" for implied multiplication: `A+nd-2x` is spoken as "A plus n times d minus two times x". The model returns a `<written>` and a `<spoken>` version of each line, and only the spoken one goes to the speech provider.
+- A custom correction prompt that asks for a single line still works; that line is used for both. To get the new behavior with a custom prompt, choose "Use default" on the settings page or add the same tags to your prompt.
+
 ## 0.3.2
 - New: the "Change LLM Autocorrect Keys" desktop shortcut is now "LLM Autocorrect Settings" and opens a settings page. Existing shortcuts are renamed at the first sign-in after the update. Up and Down move through the settings, Enter edits the selected one, Esc closes. Each change is saved on its own, and a new API key is tested before it is saved. Trace logging can be turned on and off here too.
 - New: the correction prompt can be changed on the settings page (`CORRECTION_PROMPT` in config.ini; blank uses the default).

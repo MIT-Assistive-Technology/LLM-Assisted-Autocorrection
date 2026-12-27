@@ -10,7 +10,7 @@ Option Explicit
 ' GEMINI_REASONING to override the default effort. The provider (endpoint + which config.ini key to use)
 ' is worked out from the name in ResolveProvider. TO CHANGE PROMPT: set CORRECTION_PROMPT in
 ' config.ini (the settings page does this), or edit the default in SYSTEM_PROMPT below (and in
-' installer/files/Set-Keys.ps1) and, if the prompt expects it, BuildUserMessage / StripTextTags.
+' installer/files/Set-Keys.ps1) and, if the prompt expects it, BuildUserMessage / StripTextTags / SplitReply.
 '
 ' Reuses the JSON helpers in modAutocorrect (Anthony's token-based OpenAI version, which is
 ' kept but no longer bound to a key).
@@ -23,8 +23,17 @@ Private Const SYSTEM_PROMPT As String = _
     "Reconstruct garbled words from context, including lost short words and contractions " & _
     "(""let's"", ""I am""). Keep the original wording and minimally correct grammar, if necessary. " & _
     "Do not add or rearrange words. " & _
-    "Leave math expressions, variable names, and symbols exactly as typed. " & _
-    "Output only the corrected line."
+    "Return the corrected line twice, in exactly this format: <written>...</written><spoken>...</spoken>. " & _
+    "In written, copy math expressions, variable names, and symbols character for character: " & _
+    "never add spaces, operators, or parentheses to them (A+nd-2x stays A+nd-2x). " & _
+    "In spoken, use the same line, but write all math out in words as it should be read aloud: " & _
+    "write numbers in math as words, name every operator, and say ""times"" wherever multiplication is implied " & _
+    "(2x is ""two times x"", nd is ""n times d"", pi r^2 is ""pi times r squared""). " & _
+    "In math, always say ""open parenthesis"" and ""close parenthesis"", with ""times"" between factors " & _
+    "((x+1)(y-2) is ""open parenthesis x plus one close parenthesis times open parenthesis y minus two close parenthesis""). " & _
+    "Leave everything outside math unchanged, including its parentheses and numbers. " & _
+    "If there is no math, spoken is identical to written. " & _
+    "Output nothing else."
 
 Private Const MIN_CHARS As Long = 2            ' shorter paragraphs are not sent
 
@@ -206,6 +215,7 @@ Public Sub PollPendingWork()
     Dim target As Range
     Dim original As String
     Dim fixed As String
+    Dim spoken As String
     Dim speechPending As Boolean
     Dim errorNumber As Long
     Dim errorDescription As String
@@ -231,6 +241,7 @@ Public Sub PollPendingWork()
                     stage = "checking the reply"
                     fixed = ReadCorrectionResponse(request)
                     TraceBlock "Model output " & Format$(Now, "yyyy-mm-dd hh:nn:ss"), fixed
+                    SplitReply fixed, spoken
                     Set target = job("Target")
                     original = CStr(job("Original"))
 
@@ -238,7 +249,8 @@ Public Sub PollPendingWork()
                         stage = "applying the correction"
                         If ApplyCorrectionResult(target, original, fixed) Then
                             RememberHandled target, original, fixed
-                            If CLng(job("Mode")) = MODE_NARRATE Then speechQueued = SpeakCorrectedText(fixed)
+                            If Len(Trim$(spoken)) = 0 Then spoken = fixed
+                            If CLng(job("Mode")) = MODE_NARRATE Then speechQueued = SpeakCorrectedText(spoken)
                         End If
                     Else
                         TraceLine "Result: skipped because the paragraph changed"
@@ -391,6 +403,49 @@ Private Function StripTextTags(ByVal s As String) As String
         t = Mid$(t, 7, Len(t) - 13)
     End If
     StripTextTags = t
+
+End Function
+
+' The prompt asks for <written>...</written><spoken>...</spoken>: written goes into the document, spoken
+' (math in words) only to the speech provider. A reply without these tags, as from a custom prompt that
+' asks for one line, is left whole and spoken stays empty, so the caller speaks the written text. If the
+' tags are there but the written part cannot be read, reply becomes empty and is rejected, so tags never
+' end up in the document.
+Private Sub SplitReply(ByRef reply As String, ByRef spoken As String)
+
+    Dim whole As String
+
+    whole = reply
+    spoken = ""
+    If InStr(1, whole, "<written>", vbTextCompare) = 0 And _
+        InStr(1, whole, "<spoken>", vbTextCompare) = 0 Then Exit Sub
+
+    reply = TagText(whole, "written")
+    spoken = TagText(whole, "spoken")
+
+End Sub
+
+' The text between <tag> and </tag>, without surrounding spaces and line breaks; "" if either is missing.
+Private Function TagText(ByVal s As String, ByVal tag As String) As String
+
+    Dim startAt As Long
+    Dim endAt As Long
+    Dim t As String
+
+    startAt = InStr(1, s, "<" & tag & ">", vbTextCompare)
+    If startAt = 0 Then Exit Function
+    startAt = startAt + Len(tag) + 2
+    endAt = InStr(startAt, s, "</" & tag & ">", vbTextCompare)
+    If endAt = 0 Then Exit Function
+
+    t = Mid$(s, startAt, endAt - startAt)
+    Do While Len(t) > 0 And InStr(" " & vbCr & vbLf & vbTab, Left$(t, 1)) > 0
+        t = Mid$(t, 2)
+    Loop
+    Do While Len(t) > 0 And InStr(" " & vbCr & vbLf & vbTab, Right$(t, 1)) > 0
+        t = Left$(t, Len(t) - 1)
+    Loop
+    TagText = t
 
 End Function
 
